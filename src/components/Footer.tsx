@@ -1,6 +1,10 @@
 import { VelkrLogo } from './VelkrLogo';
 
-export function Footer() {
+interface FooterProps {
+  onOpenInbox: () => void;
+}
+
+export function Footer({ onOpenInbox }: FooterProps) {
   const scrollTo = (selector: string) => {
     document.querySelector(selector)?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -47,12 +51,24 @@ export function Footer() {
             © {new Date().getFullYear()} VELKR Digital Studio. All rights
             reserved.
           </p>
-          <a
-            href="mailto:velkr2026@gmail.com"
-            className="hover:text-[#F5F5F5] transition-colors"
-          >
-            velkr2026@gmail.com
-          </a>
+          <div className="flex items-center gap-6">
+            <a
+              href="mailto:velkr2026@gmail.com"
+              className="hover:text-[#F5F5F5] transition-colors"
+            >
+              velkr2026@gmail.com
+            </a>
+            <span aria-hidden="true" className="text-white/20">
+              ·
+            </span>
+            <button
+              type="button"
+              onClick={onOpenInbox}
+              className="hover:text-[#F5F5F5] transition-colors cursor-pointer"
+            >
+              Studio Inbox
+            </button>
+          </div>
         </div>
       </div>
     </footer>

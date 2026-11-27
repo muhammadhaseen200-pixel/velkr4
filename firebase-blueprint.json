@@ -1,0 +1,75 @@
+{
+  "entities": {
+    "Inquiry": {
+      "title": "Client Project Inquiry",
+      "description": "An inbound project inquiry submitted by a prospective client through the VELKR website.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Full name of the person submitting the inquiry.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "company": {
+          "type": "string",
+          "description": "Optional business or brand name.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Contact email address of the prospective client.",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "details": {
+          "type": "string",
+          "description": "Project vision, timeline, and goals.",
+          "minLength": 12,
+          "maxLength": 3000
+        },
+        "source": {
+          "type": "string",
+          "description": "Origin surface on the VELKR website.",
+          "enum": ["contact_section", "project_modal"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Studio triage status for the inquiry.",
+          "enum": ["new", "reviewed", "archived"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the inquiry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the inquiry was last updated."
+        }
+      },
+      "required": [
+        "name",
+        "company",
+        "email",
+        "details",
+        "source",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/inquiries/{inquiryId}": {
+      "schema": {
+        "$ref": "#/entities/Inquiry"
+      },
+      "description": "Publicly creatable client inquiry submissions; strictly readable, updatable, and deletable only by verified VELKR studio administrators."
+    }
+  }
+}

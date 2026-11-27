@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { X, ArrowUpRight, CheckCircle2 } from 'lucide-react';
+import { X, ArrowUpRight, CheckCircle2, Mail } from 'lucide-react';
+import { INQUIRY_LIMITS, submitProjectInquiry } from '../lib/firebase';
 
 interface ProjectInquiryModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ export function ProjectInquiryModal({
   const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
 
   useEffect(() => {
@@ -37,29 +39,62 @@ export function ProjectInquiryModal({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!name.trim()) {
+
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+    const cleanNotes = notes.trim();
+
+    if (!cleanName) {
       setError('Please provide your name.');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (!INQUIRY_LIMITS.EMAIL_REGEX.test(cleanEmail)) {
       setError('Please provide a valid email address.');
       return;
     }
-    if (!notes.trim()) {
-      setError('Please describe your project briefly.');
+    if (cleanNotes.length < INQUIRY_LIMITS.DETAILS_MIN) {
+      setError(
+        `Please describe your project briefly (at least ${INQUIRY_LIMITS.DETAILS_MIN} characters).`,
+      );
       return;
     }
-    setSent(true);
+
+    setSubmitting(true);
+    try {
+      await submitProjectInquiry({
+        name: cleanName,
+        company: '',
+        email: cleanEmail,
+        details: cleanNotes,
+        source: 'project_modal',
+      });
+      setSent(true);
+    } catch {
+      setError(
+        'Could not submit your inquiry right now. Please try again or email velkr2026@gmail.com.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleClose = () => {
     setSent(false);
     setError('');
+    setName('');
+    setEmail('');
+    setNotes('');
     onClose();
   };
+
+  const mailtoHref = `mailto:velkr2026@gmail.com?subject=${encodeURIComponent(
+    `VELKR Project Inquiry — ${name.trim() || 'New Brief'}`,
+  )}&body=${encodeURIComponent(
+    `Name: ${name.trim()}\nReply Email: ${email.trim()}\n\nProject Overview:\n${notes.trim()}`,
+  )}`;
 
   return (
     <AnimatePresence>
@@ -108,17 +143,27 @@ export function ProjectInquiryModal({
                 Brief submitted.
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#A8A8B0]">
-                Thank you, {name.trim()}. Our studio team will reach out to{' '}
+                Thank you, {name.trim()}. Your brief has been saved to the VELKR
+                Studio Inbox, and we will reach out to{' '}
                 <span className="text-[#F5F5F5]">{email}</span> within one
                 business day.
               </p>
-              <button
-                type="button"
-                onClick={handleClose}
-                className="mt-6 inline-flex min-h-[44px] items-center px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] metallic-surface cursor-pointer"
-              >
-                Return to VELKR
-              </button>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="inline-flex min-h-[44px] items-center px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] metallic-surface cursor-pointer"
+                >
+                  Return to VELKR
+                </button>
+                <a
+                  href={mailtoHref}
+                  className="inline-flex min-h-[44px] items-center gap-2 border border-white/[0.14] px-4 py-2.5 text-xs font-medium uppercase tracking-[0.14em] text-[#A8A8B0] hover:border-white/30 hover:text-[#F5F5F5] transition-colors"
+                >
+                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Send email copy</span>
+                </a>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
@@ -133,6 +178,7 @@ export function ProjectInquiryModal({
                   <input
                     id="modal-name"
                     type="text"
+                    maxLength={INQUIRY_LIMITS.NAME_MAX}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your name"
@@ -150,6 +196,7 @@ export function ProjectInquiryModal({
                   <input
                     id="modal-email"
                     type="email"
+                    maxLength={INQUIRY_LIMITS.EMAIL_MAX}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@brand.com"
@@ -168,6 +215,7 @@ export function ProjectInquiryModal({
                 <textarea
                   id="modal-notes"
                   rows={4}
+                  maxLength={INQUIRY_LIMITS.DETAILS_MAX}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Share your business, timeline, and goals..."
@@ -183,9 +231,10 @@ export function ProjectInquiryModal({
 
               <button
                 type="submit"
-                className="flex w-full min-h-[48px] items-center justify-center gap-2 px-6 py-3 text-xs font-semibold uppercase tracking-[0.16em] metallic-surface cursor-pointer"
+                disabled={submitting}
+                className="flex w-full min-h-[48px] items-center justify-center gap-2 px-6 py-3 text-xs font-semibold uppercase tracking-[0.16em] metallic-surface disabled:opacity-60 cursor-pointer"
               >
-                <span>Submit Inquiry</span>
+                <span>{submitting ? 'Submitting...' : 'Submit Inquiry'}</span>
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </form>

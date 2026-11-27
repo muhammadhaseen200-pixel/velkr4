@@ -1,0 +1,101 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isStudioAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'muhammadhaseen200@gmail.com'
+          || request.auth.token.email == 'velkr2026@gmail.com'
+        );
+    }
+
+    function isValidInquiryFields(data) {
+      return data.keys().hasAll([
+          'name',
+          'company',
+          'email',
+          'details',
+          'source',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'company',
+          'email',
+          'details',
+          'source',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && data.company is string
+        && data.company.size() <= 120
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 160
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.details is string
+        && data.details.size() >= 12
+        && data.details.size() <= 3000
+        && data.source is string
+        && data.source in ['contact_section', 'project_modal']
+        && data.status is string
+        && data.status in ['new', 'reviewed', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /inquiries/{inquiryId} {
+      allow get: if isStudioAdmin() && isValidId(inquiryId);
+      allow list: if isStudioAdmin();
+
+      allow create: if isValidId(inquiryId)
+        && isValidInquiryFields(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isStudioAdmin()
+        && isValidId(inquiryId)
+        && isValidInquiryFields(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().name == existing().name
+        && incoming().company == existing().company
+        && incoming().email == existing().email
+        && incoming().details == existing().details
+        && incoming().source == existing().source
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isStudioAdmin() && isValidId(inquiryId);
+    }
+  }
+}

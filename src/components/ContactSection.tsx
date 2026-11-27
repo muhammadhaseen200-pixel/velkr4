@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowUpRight, CheckCircle2 } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Mail } from 'lucide-react';
+import { INQUIRY_LIMITS, submitProjectInquiry } from '../lib/firebase';
 
 export function ContactSection() {
   const [name, setName] = useState('');
@@ -7,26 +8,49 @@ export function ContactSection() {
   const [email, setEmail] = useState('');
   const [details, setDetails] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
 
-    if (!name.trim()) {
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+    const cleanDetails = details.trim();
+
+    if (!cleanName) {
       setError('Please enter your name.');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (!INQUIRY_LIMITS.EMAIL_REGEX.test(cleanEmail)) {
       setError('Please enter a valid email address.');
       return;
     }
-    if (!details.trim() || details.trim().length < 12) {
-      setError('Please share a brief overview of your project goals (at least 12 characters).');
+    if (cleanDetails.length < INQUIRY_LIMITS.DETAILS_MIN) {
+      setError(
+        `Please share a brief overview of your project goals (at least ${INQUIRY_LIMITS.DETAILS_MIN} characters).`,
+      );
       return;
     }
 
-    setSubmitted(true);
+    setSubmitting(true);
+    try {
+      await submitProjectInquiry({
+        name: cleanName,
+        company,
+        email: cleanEmail,
+        details: cleanDetails,
+        source: 'contact_section',
+      });
+      setSubmitted(true);
+    } catch {
+      setError(
+        'Could not deliver your inquiry right now. Please try again or email velkr2026@gmail.com directly.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleReset = () => {
@@ -37,6 +61,12 @@ export function ContactSection() {
     setError('');
     setSubmitted(false);
   };
+
+  const mailtoHref = `mailto:velkr2026@gmail.com?subject=${encodeURIComponent(
+    `VELKR Project Inquiry — ${name.trim() || 'New Brief'}`,
+  )}&body=${encodeURIComponent(
+    `Name: ${name.trim()}\nBusiness: ${company.trim() || 'N/A'}\nReply Email: ${email.trim()}\n\nProject Vision & Goals:\n${details.trim()}`,
+  )}`;
 
   return (
     <section
@@ -95,18 +125,28 @@ export function ContactSection() {
                   Inquiry received, {name.trim()}.
                 </h3>
                 <p className="mt-3 max-w-lg text-base leading-relaxed text-[#A8A8B0]">
-                  Your brief has been logged. We will follow up at{' '}
-                  <span className="text-[#F5F5F5]">{email}</span> within one
-                  business day.
+                  Your brief has been saved to the VELKR Studio Inbox. We will
+                  follow up at <span className="text-[#F5F5F5]">{email}</span>{' '}
+                  within one business day.
                 </p>
 
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className="mt-8 inline-flex min-h-[44px] items-center border border-white/20 px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.15em] text-[#F5F5F5] hover:border-white hover:bg-white hover:text-[#050505] transition-colors cursor-pointer"
-                >
-                  Send another inquiry
-                </button>
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="inline-flex min-h-[44px] items-center border border-white/20 px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.15em] text-[#F5F5F5] hover:border-white hover:bg-white hover:text-[#050505] transition-colors cursor-pointer"
+                  >
+                    Send another inquiry
+                  </button>
+
+                  <a
+                    href={mailtoHref}
+                    className="inline-flex min-h-[44px] items-center gap-2 border border-white/[0.12] px-5 py-2.5 text-xs font-medium uppercase tracking-[0.14em] text-[#A8A8B0] hover:border-white/30 hover:text-[#F5F5F5] transition-colors"
+                  >
+                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Also send via email app</span>
+                  </a>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleSubmit} noValidate className="space-y-8">
@@ -121,6 +161,7 @@ export function ContactSection() {
                     <input
                       id="contact-name"
                       type="text"
+                      maxLength={INQUIRY_LIMITS.NAME_MAX}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Alex Mercer"
@@ -139,6 +180,7 @@ export function ContactSection() {
                     <input
                       id="contact-company"
                       type="text"
+                      maxLength={INQUIRY_LIMITS.COMPANY_MAX}
                       value={company}
                       onChange={(e) => setCompany(e.target.value)}
                       placeholder="Studio or Company Name"
@@ -157,6 +199,7 @@ export function ContactSection() {
                   <input
                     id="contact-email"
                     type="email"
+                    maxLength={INQUIRY_LIMITS.EMAIL_MAX}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@company.com"
@@ -175,6 +218,7 @@ export function ContactSection() {
                   <textarea
                     id="contact-details"
                     rows={5}
+                    maxLength={INQUIRY_LIMITS.DETAILS_MAX}
                     value={details}
                     onChange={(e) => setDetails(e.target.value)}
                     placeholder="Tell us about your business, target timeline, and what success looks like..."
@@ -196,9 +240,12 @@ export function ContactSection() {
 
                   <button
                     type="submit"
-                    className="inline-flex min-h-[48px] items-center justify-center gap-2.5 px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] metallic-surface transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    disabled={submitting}
+                    className="inline-flex min-h-[48px] items-center justify-center gap-2.5 px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] metallic-surface transition-all duration-200 whitespace-nowrap shrink-0 disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
-                    <span>Send Project Brief</span>
+                    <span>
+                      {submitting ? 'Sending Brief...' : 'Send Project Brief'}
+                    </span>
                     <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
